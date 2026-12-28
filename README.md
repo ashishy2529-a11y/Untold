@@ -68,3 +68,9 @@ The default frontend API base URL is `http://localhost:8080`. Health check: `GET
 Email verification, password reset, login throttling/rate limiting, key rotation and recovery procedures, account-wide export/deletion, security monitoring, independent security review, production deployment and real-device verification remain pending. Community publishing is review-gated, but the moderation operations are not production-ready: there is no moderator dashboard, appeals workflow, automated abuse/rate-limit system or staffing process. Do not invite real users or enter sensitive writing into a deployment you do not control. Do not treat UNTOLD as emergency or clinical support.
 
 See [Product specification](docs/PRODUCT.md), [Architecture](docs/ARCHITECTURE.md), [Privacy and safety](docs/PRIVACY-AND-SAFETY.md), [API contract](docs/API-CONTRACT.md), [Community moderation operations](docs/COMMUNITY-MODERATION.md), and [Development plan](docs/ROADMAP.md).
+
+## Project handover and release documentation
+
+- [Release readiness gates](docs/RELEASE-READINESS.md)
+- [Live demonstration script](docs/LIVE-DEMO-SCRIPT.md)
+- [Presentation storyboard](docs/PRESENTATION-STORYBOARD.md)
