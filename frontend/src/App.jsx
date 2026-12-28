@@ -28,6 +28,7 @@ export default function App() {
   const [modal, setModal] = useState('')
   const [draft, setDraft] = useState('')
   const [entries, setEntries] = useState([])
+  const [editingEntry, setEditingEntry] = useState(null)
   const [user, setUser] = useState(null)
   const [authReady, setAuthReady] = useState(false)
   const [authMode, setAuthMode] = useState('login')
@@ -117,19 +118,28 @@ export default function App() {
     window.setTimeout(() => setToast(''), 2600)
   }
 
+  function openEditEntry(item) {
+    setEditingEntry(item)
+    setDraft(item.content || '')
+    setModal(item.type === 'UNSENT' ? 'unsent' : 'void')
+  }
+
   async function saveEntry() {
     const text = draft.trim()
     if (!text || !user) return
     try {
       const type = modal === 'unsent' ? 'unsent' : 'void'
-      const item = await apiRequest(`/api/private-writing/${type}`, {
-        method: 'POST',
-        body: JSON.stringify({ title: modal === 'unsent' ? 'An unsent letter' : 'Private note', content: text })
+      const payload = { title: editingEntry?.title || (type === 'unsent' ? 'An unsent letter' : 'Private note'), content: text }
+      const item = await apiRequest(editingEntry ? `/api/private-writing/${type}/${editingEntry.id}` : `/api/private-writing/${type}`, {
+        method: editingEntry ? 'PUT' : 'POST',
+        body: JSON.stringify(payload)
       })
-      setEntries(current => [{ ...item, text: item.content, kind: type === 'unsent' ? 'UNSENT LETTER' : 'PRIVATE NOTE' }, ...current])
+      const normalized = { ...item, text: item.content, kind: type === 'unsent' ? 'UNSENT LETTER' : 'PRIVATE NOTE' }
+      setEntries(current => editingEntry ? current.map(entry => entry.id === item.id ? normalized : entry) : [normalized, ...current])
       setDraft('')
+      setEditingEntry(null)
       setModal('')
-      notify('Encrypted and saved to your account.')
+      notify(editingEntry ? 'Your private writing was updated.' : 'Encrypted and saved to your account.')
     } catch (error) { notify(error.message) }
   }
 
@@ -194,7 +204,7 @@ export default function App() {
           <section className="section-head"><div><div className="eyebrow">FIND YOUR WAY IN</div><h2>{active === 'home' ? 'A place for every side of you.' : active === 'my-space' ? 'Your private writing.' : nav.find(n => n.id === active)?.label + ', at your pace.'}</h2><p>Every space stands on its own. Start anywhere.</p></div><span className="module-count">0{visibleModules.length} SPACES</span></section>
           {active !== 'my-space' && <section className="module-grid">{visibleModules.map((m, i) => <article className={`module-card ${m.tone}`} key={m.id} style={{'--delay': `${i * 45}ms`}}><div className="module-top"><div className="module-icon"><m.icon size={19}/></div><span className="module-group">{m.group}</span></div><h3>{m.name}</h3><p>{m.desc}</p><button className="text-link" onClick={() => openModule(m.id)}>{m.action}<ArrowUpRight size={15}/></button></article>)}</section>}
 
-          {active === 'my-space' && <section className="my-space"><div className="section-head compact"><div><div className="eyebrow">YOUR PRIVATE WRITING</div><h2>Only yours.</h2><p>Entries belong to your account. Delete anything whenever you choose.</p></div><button className="primary-btn small" onClick={() => setModal('void')}><Plus size={15}/> New note</button></div>{entries.length === 0 ? <div className="empty-space">Nothing saved yet. Start with a private note or an unsent letter.</div> : <div className="private-entry-list">{entries.map(item => <article className="private-entry" key={item.id}><div className="story-meta"><span>{item.kind}</span><span>{new Date(item.updatedAt || item.createdAt).toLocaleString()}</span></div><h3>{item.title}</h3><p>{item.content}</p><button className="delete-entry" onClick={() => deleteEntry(item)}>Delete this entry</button></article>)}</div>}</section>}
+          {active === 'my-space' && <section className="my-space"><div className="section-head compact"><div><div className="eyebrow">YOUR PRIVATE WRITING</div><h2>Only yours.</h2><p>Entries belong to your account. Delete anything whenever you choose.</p></div><button className="primary-btn small" onClick={() => setModal('void')}><Plus size={15}/> New note</button></div>{entries.length === 0 ? <div className="empty-space">Nothing saved yet. Start with a private note or an unsent letter.</div> : <div className="private-entry-list">{entries.map(item => <article className="private-entry" key={item.id}><div className="story-meta"><span>{item.kind}</span><span>{new Date(item.updatedAt || item.createdAt).toLocaleString()}</span></div><h3>{item.title}</h3><p>{item.content}</p><div className="entry-actions"><button className="text-link" onClick={() => openEditEntry(item)}>Edit entry</button><button className="delete-entry" onClick={() => deleteEntry(item)}>Delete this entry</button></div></article>)}</div>}</section>}
 
           {active === 'home' && <section className="community-preview"><div className="section-head compact"><div><div className="eyebrow">A SHARED HUMAN THING</div><h2>Someone, somewhere.</h2><p>Small reminders that none of us are entirely alone.</p></div><button className="subtle-btn" onClick={() => setActive('community')}>See community <ArrowUpRight size={15}/></button></div><div className="story-list">{stories.slice(0,2).map(s => <article className="story-card" key={s.id}><div className="story-meta"><span>{s.category}</span><span>{s.time}</span></div><p>“{s.text}”</p><div className="story-foot"><span><Heart size={14}/> Shared anonymously</span><span><button className="text-link" onClick={() => reportStory(s)}>Report</button> <button className="text-link" onClick={() => blockStoryAuthor(s)}>Block author</button></span></div></article>)}</div></section>}
 
@@ -207,9 +217,9 @@ export default function App() {
       {!authReady && <div className="auth-loading">Opening your space…</div>}
       {authReady && !user && <div className="auth-gate"><form className="auth-card" onSubmit={handleAuthSubmit}><div className="brand-mark auth-mark">u.</div><div className="eyebrow">EVERY STORY HAS A PLACE</div><h2>{authMode === 'login' ? 'Welcome back.' : 'Make room for your story.'}</h2><p>Sign in to save private notes and unsent letters securely to your account.</p><label>Email address<input type="email" autoComplete="email" required maxLength={254} value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} required minLength={authMode === 'register' ? 12 : 1} maxLength={72} value={password} onChange={e => setPassword(e.target.value)} placeholder={authMode === 'register' ? 'At least 12 characters' : 'Your password'}/></label>{authError && <div className="auth-error" role="alert">{authError}</div>}<button className="primary-btn auth-submit" disabled={authBusy}>{authBusy ? 'Please wait…' : authMode === 'login' ? 'Sign in' : 'Create account'} <ArrowUpRight size={15}/></button><button type="button" className="auth-switch" onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setAuthError('') }}>{authMode === 'login' ? 'New to UNTOLD? Create an account' : 'Already have an account? Sign in'}</button><small>Use a unique password. Email verification and password recovery are not yet available in this development build.</small></form></div>}
       {mobileNav && <button className="scrim" onClick={() => setMobileNav(false)} aria-label="Close navigation"/>}
-      {modal && <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && setModal('')}><section className="write-modal"><button className="modal-close icon-btn" onClick={() => setModal('')} aria-label="Close"><X size={19}/></button><div className="eyebrow">{currentModule?.group || 'YOUR PRIVATE SPACE'}</div><h2>{modal === 'void' ? 'Let it out.' : modal === 'unsent' ? 'A letter that can stay here.' : modal === 'stories' ? 'Your story has a place.' : 'What do you need right now?'}</h2><p className="modal-intro">{modal === 'stories' ? 'Your story is submitted anonymously for moderation. It will not appear publicly until a moderator approves it.' : modal === 'other-side' ? 'Choose the kind of response you want. This is a local prototype interaction.' : 'Take your time. There is no perfect way to begin.'}</p>
+      {modal && <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && setModal('')}><section className="write-modal"><button className="modal-close icon-btn" onClick={() => { setModal(''); setEditingEntry(null); setDraft('') }} aria-label="Close"><X size={19}/></button><div className="eyebrow">{currentModule?.group || 'YOUR PRIVATE SPACE'}</div><h2>{editingEntry ? 'Return to your words.' : modal === 'void' ? 'Let it out.' : modal === 'unsent' ? 'A letter that can stay here.' : modal === 'stories' ? 'Your story has a place.' : 'What do you need right now?'}</h2><p className="modal-intro">{editingEntry ? 'This remains private to your account. Your changes are encrypted before they are saved.' : modal === 'stories' ? 'Your story is submitted anonymously for moderation. It will not appear publicly until a moderator approves it.' : modal === 'other-side' ? 'Choose the kind of response you want. This is a local prototype interaction.' : 'Take your time. There is no perfect way to begin.'}</p>
         {modal === 'other-side' && <div className="response-modes">{['JUST LISTEN','UNDERSTAND','ADVICE'].map(v => <button key={v} className={responseMode === v ? 'mode-active' : ''} onClick={() => setResponseMode(v)}>{v}</button>)}</div>}
-        <textarea autoFocus value={draft} onChange={e => setDraft(e.target.value)} placeholder={modal === 'stories' ? 'A thought, a moment, a little truth...' : modal === 'unsent' ? 'Dear...' : 'Start anywhere...'} rows={7}/><div className="modal-bottom"><span><LockKeyhole size={13}/> {modal === 'stories' ? 'SUBMITTED FOR MODERATION' : 'ENCRYPTED ACCOUNT STORAGE'}</span><button className="primary-btn" disabled={!draft.trim()} onClick={modal === 'stories' ? publishStory : saveEntry}>{modal === 'stories' ? 'Submit for review' : 'Save privately'} <ArrowUpRight size={15}/></button></div></section></div>}
+        <textarea autoFocus value={draft} onChange={e => setDraft(e.target.value)} placeholder={modal === 'stories' ? 'A thought, a moment, a little truth...' : modal === 'unsent' ? 'Dear...' : 'Start anywhere...'} rows={7}/><div className="modal-bottom"><span><LockKeyhole size={13}/> {modal === 'stories' ? 'SUBMITTED FOR MODERATION' : 'ENCRYPTED ACCOUNT STORAGE'}</span><button className="primary-btn" disabled={!draft.trim()} onClick={modal === 'stories' ? publishStory : saveEntry}>{modal === 'stories' ? 'Submit for review' : editingEntry ? 'Save changes' : 'Save privately'} <ArrowUpRight size={15}/></button></div></section></div>}
       {toast && <div className="toast"><ShieldCheck size={16}/>{toast}</div>}
     </div>
   )
