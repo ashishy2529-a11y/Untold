@@ -12,7 +12,7 @@ The repository now includes:
 - THE VOID and THE UNSENT create, list, read, update and delete API.
 - AES-256-GCM encryption for private writing before it is stored in MySQL.
 - Server-side ownership checks; one account cannot read, update or delete another account's private entries.
-- My Space UI for viewing and deleting account-owned writing.
+- My Space UI for viewing, editing and deleting account-owned writing.
 - GitHub Actions workflows for frontend build and backend integration tests.
 
 The community submission, report, block and moderator decision APIs are implemented, and the frontend submits stories for human review. The moderation queue currently has no frontend dashboard; the first moderator must be provisioned manually by a trusted database operator. Other feature cards are entry points/placeholders; they are not complete production workflows.
@@ -74,3 +74,6 @@ See [Product specification](docs/PRODUCT.md), [Architecture](docs/ARCHITECTURE.m
 - [Release readiness gates](docs/RELEASE-READINESS.md)
 - [Live demonstration script](docs/LIVE-DEMO-SCRIPT.md)
 - [Presentation storyboard](docs/PRESENTATION-STORYBOARD.md)
+- [Architecture and data-flow diagrams](docs/DIAGRAMS.md)
+- [Security threat model](docs/SECURITY-THREAT-MODEL.md)
+- [Verification and test plan](docs/TEST-PLAN.md)
