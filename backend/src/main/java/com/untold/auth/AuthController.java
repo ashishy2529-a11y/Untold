@@ -73,6 +73,6 @@ public class AuthController {
 
     @GetMapping("/me")
     public Map<String,String> me(@org.springframework.security.core.annotation.AuthenticationPrincipal UserAccount user) {
-        return Map.of("email",user.getEmail());
+        return Map.of("email",user.getEmail(),"role",user.getRole());
     }
 }
