@@ -33,6 +33,7 @@ public class UserAccount implements UserDetails {
     }
     public UUID getId(){ return id; }
     public String getEmail(){ return email; }
+    public String getRole(){ return role; }
     @Override public String getUsername(){ return email; }
     @Override public String getPassword(){ return passwordHash; }
     @Override public Collection<? extends GrantedAuthority> getAuthorities(){ return List.of(new SimpleGrantedAuthority("ROLE_"+role)); }
