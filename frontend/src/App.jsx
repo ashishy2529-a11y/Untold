@@ -37,6 +37,8 @@ export default function App() {
   const [authError, setAuthError] = useState('')
   const [authBusy, setAuthBusy] = useState(false)
   const [stories, setStories] = useState([])
+  const [moderationQueue, setModerationQueue] = useState([])
+  const [moderationBusy, setModerationBusy] = useState(false)
   const [toast, setToast] = useState('')
   const [mobileNav, setMobileNav] = useState(false)
   const [responseMode, setResponseMode] = useState('JUST LISTEN')
@@ -46,6 +48,7 @@ export default function App() {
     apiRequest('/api/auth/me').then(async account => {
       if (!active) return
       setUser(account)
+      if (account.role === 'MODERATOR') { const queue = await apiRequest('/api/moderation/queue'); if (active) setModerationQueue(queue) }
       const [voidItems, letters] = await Promise.all([
         apiRequest('/api/private-writing/void'),
         apiRequest('/api/private-writing/unsent')
@@ -67,6 +70,7 @@ export default function App() {
       await apiRequest('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
       const account = await apiRequest('/api/auth/me')
       setUser(account)
+      if (account.role === 'MODERATOR') setModerationQueue(await apiRequest('/api/moderation/queue'))
       const [voidItems, letters] = await Promise.all([
         apiRequest('/api/private-writing/void'),
         apiRequest('/api/private-writing/unsent')
@@ -104,7 +108,8 @@ export default function App() {
     { label: 'Express', id: 'express', icon: Feather },
     { label: 'Community', id: 'community', icon: Heart },
     { label: 'Reflect', id: 'reflect', icon: BookOpen },
-    { label: 'Discover', id: 'discover', icon: Sparkles }
+    { label: 'Discover', id: 'discover', icon: Sparkles },
+    ...(user?.role === 'MODERATOR' ? [{ label: 'Moderation', id: 'moderation', icon: ShieldCheck }] : [])
   ]
   const visibleModules = useMemo(() => active === 'home' ? modules : modules.filter(m =>
     (active === 'express' && m.group === 'EXPRESS') ||
@@ -141,6 +146,21 @@ export default function App() {
       setModal('')
       notify(editingEntry ? 'Your private writing was updated.' : 'Encrypted and saved to your account.')
     } catch (error) { notify(error.message) }
+  }
+
+  async function decideStory(story, action) {
+    if (!user || user.role !== 'MODERATOR' || moderationBusy) return
+    setModerationBusy(true)
+    try {
+      await apiRequest(`/api/moderation/posts/${story.id}/decision`, { method: 'POST', body: JSON.stringify({ action }) })
+      setModerationQueue(current => current.filter(item => item.id !== story.id))
+      notify(action === 'APPROVE' ? 'Story approved and added to the community feed.' : 'Story rejected and kept out of the feed.')
+    } catch (error) { notify(error.message) } finally { setModerationBusy(false) }
+  }
+
+  async function refreshModerationQueue() {
+    if (!user || user.role !== 'MODERATOR') return
+    try { setModerationQueue(await apiRequest('/api/moderation/queue')) } catch (error) { notify(error.message) }
   }
 
   async function publishStory() {
@@ -202,7 +222,9 @@ export default function App() {
           <div className="demo-notice"><ShieldCheck size={16}/><span><strong>{user ? 'Private account storage.' : 'Community preview mode.'}</strong> {user ? 'Your VOID and UNSENT entries are encrypted before database storage. Use a trusted device and sign out when finished.' : 'Sign in to use encrypted private writing. Community stories below are examples only.'}</span></div><section className="welcome"><div className="eyebrow"><span/> A LITTLE SPACE TO BE HUMAN</div><h1>There is more to<br/>you than <em>meets the eye.</em></h1><p>You don't have to have the right words. You don't have to be anyone in particular. Just begin wherever you are.</p><button className="primary-btn" onClick={() => setModal('void')}>Put it into words <ArrowUpRight size={16}/></button><div className="welcome-orbit orbit-one"/><div className="welcome-orbit orbit-two"/><div className="welcome-star">✳</div></section>
 
           <section className="section-head"><div><div className="eyebrow">FIND YOUR WAY IN</div><h2>{active === 'home' ? 'A place for every side of you.' : active === 'my-space' ? 'Your private writing.' : nav.find(n => n.id === active)?.label + ', at your pace.'}</h2><p>Every space stands on its own. Start anywhere.</p></div><span className="module-count">0{visibleModules.length} SPACES</span></section>
-          {active !== 'my-space' && <section className="module-grid">{visibleModules.map((m, i) => <article className={`module-card ${m.tone}`} key={m.id} style={{'--delay': `${i * 45}ms`}}><div className="module-top"><div className="module-icon"><m.icon size={19}/></div><span className="module-group">{m.group}</span></div><h3>{m.name}</h3><p>{m.desc}</p><button className="text-link" onClick={() => openModule(m.id)}>{m.action}<ArrowUpRight size={15}/></button></article>)}</section>}
+          {active !== 'my-space' && active !== 'moderation' && <section className="module-grid">{visibleModules.map((m, i) => <article className={`module-card ${m.tone}`} key={m.id} style={{'--delay': `${i * 45}ms`}}><div className="module-top"><div className="module-icon"><m.icon size={19}/></div><span className="module-group">{m.group}</span></div><h3>{m.name}</h3><p>{m.desc}</p><button className="text-link" onClick={() => openModule(m.id)}>{m.action}<ArrowUpRight size={15}/></button></article>)}</section>}
+
+          {active === 'moderation' && user?.role === 'MODERATOR' && <section className="my-space moderation-space"><div className="section-head compact"><div><div className="eyebrow">TRUST & SAFETY</div><h2>Stories awaiting review.</h2><p>Review submissions before they become visible to the community.</p></div><button className="subtle-btn" onClick={refreshModerationQueue}>Refresh queue</button></div>{moderationQueue.length === 0 ? <div className="empty-space">The review queue is clear. New submissions will appear here.</div> : <div className="private-entry-list">{moderationQueue.map(story => <article className="private-entry moderation-entry" key={story.id}><div className="story-meta"><span>{story.category}</span><span>{story.reportCount} OPEN REPORTS · {new Date(story.createdAt).toLocaleString()}</span></div><p>{story.content}</p><div className="entry-actions"><button className="moderation-approve" disabled={moderationBusy} onClick={() => decideStory(story, 'APPROVE')}>Approve story</button><button className="delete-entry" disabled={moderationBusy} onClick={() => decideStory(story, 'REJECT')}>Reject story</button></div></article>)}</div>}</section>}
 
           {active === 'my-space' && <section className="my-space"><div className="section-head compact"><div><div className="eyebrow">YOUR PRIVATE WRITING</div><h2>Only yours.</h2><p>Entries belong to your account. Delete anything whenever you choose.</p></div><button className="primary-btn small" onClick={() => { setEditingEntry(null); setDraft(''); setModal('void') }}><Plus size={15}/> New note</button></div>{entries.length === 0 ? <div className="empty-space">Nothing saved yet. Start with a private note or an unsent letter.</div> : <div className="private-entry-list">{entries.map(item => <article className="private-entry" key={item.id}><div className="story-meta"><span>{item.kind}</span><span>{new Date(item.updatedAt || item.createdAt).toLocaleString()}</span></div><h3>{item.title}</h3><p>{item.content}</p><div className="entry-actions"><button className="text-link" onClick={() => openEditEntry(item)}>Edit entry</button><button className="delete-entry" onClick={() => deleteEntry(item)}>Delete this entry</button></div></article>)}</div>}</section>}
 
