@@ -77,3 +77,4 @@ See [Product specification](docs/PRODUCT.md), [Architecture](docs/ARCHITECTURE.m
 - [Architecture and data-flow diagrams](docs/DIAGRAMS.md)
 - [Security threat model](docs/SECURITY-THREAT-MODEL.md)
 - [Verification and test plan](docs/TEST-PLAN.md)
+- [First moderator account bootstrap](docs/FIRST-MODERATOR-BOOTSTRAP.md)
